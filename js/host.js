@@ -7,7 +7,7 @@
   var FAST = qs.has("fast");
   var T = FAST
     ? { intro: 2.5, write: 20, vote: 8, reveal: 3.5, scores: 3.5, fwrite: 20, fvote: 10 }
-    : { intro: 7, write: 90, vote: 20, reveal: 8, scores: 9, fwrite: 75, fvote: 30 };
+    : { intro: 5, write: 70, vote: 18, reveal: 5, scores: 7, fwrite: 60, fvote: 25 };
   var MAXP = 20, MINP = 3, DUEL_ROUNDS = 2;
   var P = window.ZG_PROMPTS, U = window.UI, esc = U.esc;
 
@@ -100,7 +100,7 @@
     var p = findP(pid); if (!p) return;
     if (G.phase === "write") {
       var d = G.duels.filter(function (x) { return x.id === m.id; })[0];
-      if (!d || (d.a !== pid && d.b !== pid) || d.ans[pid]) return;
+      if (!d || d.pids.indexOf(pid) < 0 || d.ans[pid]) return;
       var t = cleanAnswer(m.text, 60); if (!t) return;
       d.ans[pid] = t;
     } else if (G.phase === "fwrite") {
@@ -114,8 +114,7 @@
   function onVote(pid, m) {
     if (G.phase === "vote") {
       var d = G.duels[G.di];
-      if (!d || m.id !== d.id || d.votes[pid] || pid === d.a || pid === d.b) return;
-      if (m.choice !== "a" && m.choice !== "b") return;
+      if (!d || m.id !== d.id || d.votes[pid] || m.choice === pid || d.opts.indexOf(m.choice) < 0) return;
       d.votes[pid] = m.choice;
     } else if (G.phase === "fvote") {
       var f = G.final;
@@ -166,7 +165,7 @@
     setPhase("intro", T.intro);
     var line = G.intro === "final"
       ? "The final round. Everybody answers the same prompt, and every vote is worth triple."
-      : G.round === 1 ? "Round one. Duel time! Two of you answer each prompt, and everyone else votes for the funnier one."
+      : G.round === 1 ? "Round one. Four of you answer each prompt, and everybody votes for the funniest."
       : "Round two. Same deal, but every vote is worth double.";
     U.say(line);
   }
@@ -180,27 +179,35 @@
     return list[idx];
   }
 
+  function groupSizes(n) {
+    var k = Math.max(1, Math.round(n / 4)), out = [];
+    for (var i = 0; i < k; i++) out.push(Math.floor(n / k) + (i < n % k ? 1 : 0));
+    return out;
+  }
+  function partition(ps) {
+    var out = [], at = 0;
+    groupSizes(ps.length).forEach(function (sz) { out.push(ps.slice(at, at + sz)); at += sz; });
+    return out;
+  }
+  function overlaps(x, y) { return x.pids.some(function (p) { return y.pids.indexOf(p) >= 0; }); }
+
   function beginWrite() {
-    var ps = shuffle(G.players.slice()), n = ps.length, pairs = [];
+    var ps = shuffle(G.players.slice()), n = ps.length, groups = partition(ps);
     if (n <= 8) {
-      // Small crew: everyone writes two prompts, each shared with a different neighbour.
-      for (var k = 0; k < n; k++) pairs.push([ps[k], ps[(k + 1) % n]]);
-    } else {
-      // Big crew: everyone writes one prompt, so a round of 20 players is 10 duels, not 20.
-      for (var q = 0; q + 1 < n; q += 2) pairs.push([ps[q], ps[q + 1]]);
-      if (n % 2) pairs.push([ps[n - 1], ps[0]]);
+      // Small crew: everyone writes two prompts. Second pass interleaves so groups mix up.
+      var mixed = [];
+      for (var s2 = 0; s2 < 2; s2++) for (var i2 = s2; i2 < n; i2 += 2) mixed.push(ps[i2]);
+      groups = groups.concat(partition(n >= 6 ? mixed : shuffle(ps.slice())));
     }
-    G.duels = pairs.map(function (pr, k) {
-      return { id: "d" + G.game + "r" + G.round + "n" + k, prompt: pick(P.duel, G.used), a: pr[0].pid, b: pr[1].pid, ans: {}, votes: {}, res: null };
+    G.duels = groups.map(function (g, k) {
+      return { id: "d" + G.game + "r" + G.round + "n" + k, prompt: pick(P.duel, G.used), pids: g.map(function (p) { return p.pid; }), ans: {}, votes: {}, opts: [], jinx: [], res: null };
     });
     // Vote order: avoid the same player being up twice in a row where possible.
     shuffle(G.duels);
     for (var i = 1; i < G.duels.length; i++) {
-      var prev = G.duels[i - 1], cur = G.duels[i];
-      if (cur.a === prev.a || cur.a === prev.b || cur.b === prev.a || cur.b === prev.b) {
+      if (overlaps(G.duels[i], G.duels[i - 1])) {
         for (var j = i + 1; j < G.duels.length; j++) {
-          var c = G.duels[j];
-          if (c.a !== prev.a && c.a !== prev.b && c.b !== prev.a && c.b !== prev.b) { G.duels[i] = c; G.duels[j] = cur; break; }
+          if (!overlaps(G.duels[j], G.duels[i - 1])) { var t = G.duels[i]; G.duels[i] = G.duels[j]; G.duels[j] = t; break; }
         }
       }
     }
@@ -210,14 +217,17 @@
   }
 
   function remainingFor(pid) {
-    if (G.phase === "write") return G.duels.filter(function (d) { return (d.a === pid || d.b === pid) && !d.ans[pid]; });
+    if (G.phase === "write") return G.duels.filter(function (d) { return d.pids.indexOf(pid) >= 0 && !d.ans[pid]; });
     if (G.phase === "fwrite") return G.final && !G.final.ans[pid] ? [G.final] : [];
     return [];
   }
   function voterList() {
     if (G.phase === "vote") {
       var d = G.duels[G.di];
-      return connected(G.players).filter(function (p) { return p.pid !== d.a && p.pid !== d.b; }).concat(connected(G.audience));
+      // Everybody votes, but nobody can vote for their own answer.
+      return connected(G.players).concat(connected(G.audience)).filter(function (p) {
+        return d.opts.some(function (o) { return o !== p.pid; });
+      });
     }
     if (G.phase === "fvote") {
       var f = G.final;
@@ -264,42 +274,65 @@
   function startDuel() {
     var d = G.duels[G.di];
     if (!d) { showScores(); return; }
-    var A = d.ans[d.a], B = d.ans[d.b];
-    if (!A || !B || norm(A) === norm(B)) { revealDuel(); return; }
+    var answered = d.pids.filter(function (pid) { return d.ans[pid]; });
+    // Jinx: two or more people in the group wrote the same thing. Those answers sit out.
+    var seen = {};
+    answered.forEach(function (pid) { var k = norm(d.ans[pid]); (seen[k] = seen[k] || []).push(pid); });
+    d.jinx = answered.filter(function (pid) { return seen[norm(d.ans[pid])].length > 1; });
+    d.opts = shuffle(answered.filter(function (pid) { return d.jinx.indexOf(pid) < 0; }));
+    if (d.opts.length < 2) { revealDuel(); return; }
     setPhase("vote", T.vote);
-    U.say(d.prompt + ". " + A + ". Or. " + B + ".");
+    U.say(d.prompt + ". " + d.opts.map(function (pid) { return d.ans[pid]; }).join(". Or. ") + ".");
+  }
+
+  function revealOrder(d) {
+    // Least votes first, winner last. Jinxed and missing answers lead off.
+    var r = d.res;
+    var shown = d.pids.filter(function (pid) { return d.ans[pid]; });
+    return shown.sort(function (x, y) {
+      var jx = d.jinx.indexOf(x) >= 0 ? -1 : r.tally[x] || 0, jy = d.jinx.indexOf(y) >= 0 ? -1 : r.tally[y] || 0;
+      return jx - jy;
+    });
   }
 
   function revealDuel() {
     var d = G.duels[G.di], mult = G.round;
     if (!d.res) {
-      var A = d.ans[d.a], B = d.ans[d.b], r = { kind: "vote", va: 0, vb: 0, pa: 0, pb: 0, win: null, zinger: false };
-      if (!A && !B) r.kind = "none";
-      else if (!A || !B) { r.kind = "forfeit"; r.win = A ? "a" : "b"; if (r.win === "a") r.pa = 200 * mult; else r.pb = 200 * mult; }
-      else if (norm(A) === norm(B)) r.kind = "jinx";
+      var r = { kind: "vote", tally: {}, pts: {}, win: [], zinger: false, total: 0 };
+      var answered = d.pids.filter(function (pid) { return d.ans[pid]; });
+      d.opts.forEach(function (pid) { r.tally[pid] = 0; r.pts[pid] = 0; });
+      if (!answered.length) r.kind = "none";
+      else if (!d.opts.length) r.kind = "jinx";
+      else if (d.opts.length === 1) { r.kind = "forfeit"; r.win = [d.opts[0]]; r.pts[d.opts[0]] = 200 * mult; }
       else {
-        for (var v in d.votes) { if (d.votes[v] === "a") r.va++; else r.vb++; }
-        r.pa = r.va * 100 * mult; r.pb = r.vb * 100 * mult;
-        if (r.va > r.vb) r.win = "a"; else if (r.vb > r.va) r.win = "b";
-        if (r.win) {
-          var bonus = 100 * mult, total = r.va + r.vb;
-          if (total >= 2 && (r.va === 0 || r.vb === 0)) { r.zinger = true; bonus += 200 * mult; }
-          if (r.win === "a") r.pa += bonus; else r.pb += bonus;
+        for (var v in d.votes) if (r.tally[d.votes[v]] != null) { r.tally[d.votes[v]]++; r.total++; }
+        var max = 0;
+        d.opts.forEach(function (pid) { r.pts[pid] = r.tally[pid] * 100 * mult; if (r.tally[pid] > max) max = r.tally[pid]; });
+        if (max > 0) {
+          r.win = d.opts.filter(function (pid) { return r.tally[pid] === max; });
+          r.win.forEach(function (pid) { r.pts[pid] += 100 * mult; });
+          if (r.win.length === 1 && r.total >= 2 && max === r.total) { r.zinger = true; r.pts[r.win[0]] += 200 * mult; }
         }
       }
-      var pa = findP(d.a), pb = findP(d.b);
-      if (pa) pa.score += r.pa;
-      if (pb) pb.score += r.pb;
+      for (var pid in r.pts) { var pl = findP(pid); if (pl) pl.score += r.pts[pid]; }
       d.res = r;
+      d.order = revealOrder(d);
     }
-    setPhase("reveal", d.res.zinger ? T.reveal + 1.5 : T.reveal);
+    var n = d.order.length;
+    setPhase("reveal", n * cardGap() + T.reveal + (d.res.zinger ? 1.5 : 0));
     var r2 = d.res;
-    if (r2.zinger) { U.SFX.zing(); U.say("Zinger!"); }
-    else if (r2.kind === "jinx") { U.SFX.buzz(); U.say("Jinx! You both wrote the same thing. No points."); }
-    else if (r2.kind === "forfeit") { U.SFX.buzz(); U.say("Someone didn't answer. Free points."); }
+    if (r2.kind === "jinx") { U.SFX.buzz(); U.say("Jinx! Everybody wrote the same thing. No points."); }
+    else if (r2.kind === "forfeit") { U.SFX.buzz(); U.say("Only one answer came in. Free points."); }
     else if (r2.kind === "none") { U.SFX.buzz(); U.say("Nobody answered that one. Tragic."); }
-    else { U.SFX.ding(); }
+    else {
+      U.SFX.drum();
+      setTimeout(function () {
+        if (G.phase !== "reveal" || G.duels[G.di] !== d) return;
+        if (r2.zinger) { U.SFX.zing(); U.say("Zinger!"); } else U.SFX.ding();
+      }, (n * cardGap() + 0.2) * 1000);
+    }
   }
+  function cardGap() { return FAST ? 0.5 : 1.5; }
 
   function showScores() {
     setPhase("scores", T.scores);
@@ -335,7 +368,7 @@
     U.SFX.drum();
   }
 
-  function revealGap(n) { return Math.min(2.2, 26 / Math.max(1, n)); }
+  function revealGap(n) { return Math.min(1.8, 18 / Math.max(1, n)); }
   function standings() { return G.players.slice().sort(function (a, b) { return b.score - a.score; }); }
 
   function endGame() {
@@ -375,23 +408,25 @@
         break;
       case "vote":
         var d = G.duels[G.di];
-        if (p && (pid === d.a || pid === d.b)) v = wait("That's yours up there", "No voting on your own answer. Act natural.", { mood: "nervous" });
-        else if (d.votes[pid]) v = wait("Vote locked in", "Let's see if the room agrees.", { mood: "good" });
-        else v = { v: "vote", id: d.id, prompt: d.prompt, opts: [{ id: "a", text: d.ans[d.a] }, { id: "b", text: d.ans[d.b] }], left: left };
+        var vo = [];
+        d.opts.forEach(function (o, i) { if (o !== pid) vo.push({ id: o, text: d.ans[o], tag: String.fromCharCode(65 + i) }); });
+        if (d.votes[pid]) v = wait("Vote locked in", "Let's see if the room agrees.", { mood: "good" });
+        else if (!vo.length) v = wait("That's yours up there", "No voting on your own answer. Act natural.", { mood: "nervous" });
+        else v = { v: "vote", id: d.id, prompt: d.prompt, opts: vo, left: left, mine: d.opts.indexOf(pid) >= 0 };
         break;
       case "fvote":
         var f = G.final;
         if (f.votes[pid]) v = wait("Vote locked in", "Final results coming up.", { mood: "good" });
         else {
-          var opts = f.order.filter(function (o) { return o !== pid; }).map(function (o) { return { id: o, text: f.ans[o] }; });
+          var opts = []; f.order.forEach(function (o, i) { if (o !== pid) opts.push({ id: o, text: f.ans[o], tag: String(i + 1) }); });
           v = opts.length ? { v: "vote", id: f.id, prompt: f.prompt, opts: opts, left: left, final: true } : wait("Sit tight", "Results coming up.");
         }
         break;
       case "reveal":
-        var dd = G.duels[G.di], r = dd.res || {}, mine = p && (pid === dd.a || pid === dd.b);
+        var dd = G.duels[G.di], r = dd.res || { pts: {}, win: [] }, mine = p && dd.pids.indexOf(pid) >= 0 && dd.ans[pid];
         if (mine) {
-          var pts = pid === dd.a ? r.pa : r.pb;
-          v = wait(pts ? "+" + pts + " points" : "No points", r.zinger && pts ? "ZINGER! You swept the room." : pts ? "The people have spoken." : r.kind === "jinx" ? "Jinx. Great minds, zero points." : "Tough crowd.", { mood: pts ? "good" : "bad" });
+          var pts = r.pts[pid] || 0, jx = dd.jinx.indexOf(pid) >= 0;
+          v = wait(pts ? "+" + pts + " points" : "No points", r.zinger && r.win[0] === pid ? "ZINGER! You swept the room." : jx ? "Jinx. Someone wrote the same thing. Zero points." : r.win.indexOf(pid) >= 0 ? "Funniest answer. The people have spoken." : pts ? "Some people liked it." : "Tough crowd.", { mood: pts ? "good" : "bad" });
         } else v = wait("Results!", "Look at the big screen.");
         break;
       case "scores":
@@ -420,7 +455,11 @@
       if (G.phase === "write" || G.phase === "fwrite") remainingFor(b.pid).forEach(function (d) {
         later(function () { onMsg(b.pid, { t: "answer", id: d.id, text: P.saves[(Math.random() * P.saves.length) | 0] }); });
       });
-      if (G.phase === "vote") later(function () { var d = G.duels[G.di]; if (d) onMsg(b.pid, { t: "vote", id: d.id, choice: Math.random() < 0.5 ? "a" : "b" }); });
+      if (G.phase === "vote") later(function () {
+        var d = G.duels[G.di]; if (!d) return;
+        var o = d.opts.filter(function (x) { return x !== b.pid; });
+        if (o.length) onMsg(b.pid, { t: "vote", id: d.id, choice: o[(Math.random() * o.length) | 0] });
+      });
       if (G.phase === "fvote") later(function () {
         var o = G.final.order.filter(function (x) { return x !== b.pid; });
         if (o.length) onMsg(b.pid, { t: "vote", id: G.final.id, choice: o[(Math.random() * o.length) | 0] });
@@ -450,7 +489,7 @@
     switch (G.phase) {
       case "lobby": return lobbyHTML();
       case "intro": return introHTML();
-      case "write": return writeHTML("Grab your phone and write something funny!", (G.players.length > 8 ? "Everyone gets a prompt." : "You've got two prompts each.") + " Hit the bail-out button if your brain is empty.");
+      case "write": return writeHTML("Grab your phone and write something funny!", (G.players.length > 8 ? "Everyone gets one prompt." : "You've got two prompts each.") + " Hit the bail-out button if your brain is empty.");
       case "fwrite": return finalWriteHTML();
       case "vote": case "reveal": return duelHTML();
       case "scores": return scoresHTML();
@@ -503,9 +542,9 @@
 
   function introHTML() {
     var final = G.intro === "final";
-    var title = final ? "The Last Zing" : G.round === 1 ? "Duel Time" : "Double Trouble";
+    var title = final ? "The Last Zing" : G.round === 1 ? "Four Way Brawl" : "Double Trouble";
     var sub = final ? "Everybody answers the same prompt. Votes are worth <b>triple</b>."
-      : G.round === 1 ? "Two players answer each prompt. Everyone else votes for the funnier one."
+      : G.round === 1 ? "Four players answer each prompt. Everybody votes for the funniest. Sweep every vote for a <b>ZINGER</b>."
       : "Same deal as before, but every vote is worth <b>double</b>.";
     return '<div class="intro"><div class="roundtag">' + (final ? "Final round" : "Round " + G.round) + '</div><h1 class="big">' + title + "</h1>" +
       '<p class="sub">' + sub + '</p><div class="mascot">' + mascot() + "</div></div>";
@@ -530,35 +569,36 @@
   }
 
   function duelHTML() {
-    var d = G.duels[G.di], r = G.phase === "reveal" ? d.res : null, pa = findP(d.a), pb = findP(d.b);
-    function card(side, pl, txt) {
-      var cls = "card side-" + side;
-      var inner = '<div class="ans">' + (txt ? esc(txt) : '<i class="none">no answer</i>') + "</div>";
-      if (r) {
-        var votes = side === "a" ? r.va : r.vb, pts = side === "a" ? r.pa : r.pb, total = r.va + r.vb;
-        if (r.win === side) cls += " win"; else if (r.win || r.kind !== "vote") cls += " lose";
-        var voters = [];
-        for (var v in d.votes) if (d.votes[v] === side) { var vp = findP(v) || findA(v); if (vp) voters.push(vp); }
-        inner += '<div class="res">' +
-          (r.kind === "vote" ? '<div class="votes"><b>' + votes + "</b> vote" + (votes === 1 ? "" : "s") + (total ? " (" + Math.round(votes * 100 / total) + "%)" : "") + "</div>" : "") +
-          '<div class="voters">' + voters.map(function (vp) { return vp.face ? U.faceSVG(vp.face, "mini") : '<span class="mininame">' + esc(vp.name) + "</span>"; }).join("") + "</div>" +
-          '<div class="author">' + (pl ? U.faceSVG(pl.face) + "<span>" + esc(pl.name) + "</span>" : "") + "</div>" +
-          '<div class="pts">' + (pts ? "+" + pts : "0") + "</div></div>";
-      }
-      return '<div class="' + cls + '">' + inner + "</div>";
+    var d = G.duels[G.di], r = G.phase === "reveal" ? d.res : null;
+    var head = '<div class="duelno">Prompt ' + (G.di + 1) + " of " + G.duels.length + (G.round > 1 ? " &middot; double points" : "") + "</div>" +
+      '<div class="prompt">' + esc(d.prompt) + "</div>";
+    if (!r) {
+      return '<div class="final duel4">' + head + '<div class="grid n' + d.opts.length + '">' + d.opts.map(function (pid, i) {
+        return '<div class="card" style="animation-delay:' + (i * 0.25 + 0.2).toFixed(2) + 's"><div class="num">' + String.fromCharCode(65 + i) + '</div><div class="ans">' + esc(d.ans[pid]) + "</div></div>";
+      }).join("") + "</div>" +
+        '<div class="votebar"><div class="hint">Vote for the funniest on your phone!</div>' + timerHTML() + '<div class="progress" id="progress">' + progressInner() + "</div></div></div>";
     }
-    var banner = "";
-    if (r) {
-      if (r.zinger) banner = '<div class="banner zing">ZINGER!</div>';
-      else if (r.kind === "jinx") banner = '<div class="banner jinx">JINX!</div>';
-      else if (r.kind === "forfeit") banner = '<div class="banner jinx">FORFEIT</div>';
-      else if (r.kind === "none") banner = '<div class="banner jinx">CRICKETS</div>';
-      else if (!r.win) banner = '<div class="banner tie">DEAD EVEN</div>';
-    }
-    return '<div class="duel' + (r ? " revealed" : "") + '"><div class="duelno">Prompt ' + (G.di + 1) + " of " + G.duels.length + (G.round > 1 ? " &middot; double points" : "") + "</div>" +
-      '<div class="prompt">' + esc(d.prompt) + "</div>" +
-      '<div class="cards">' + card("a", pa, d.ans[d.a]) + '<div class="vs">VS</div>' + card("b", pb, d.ans[d.b]) + "</div>" + banner +
-      (r ? "" : '<div class="votebar"><div class="hint">Vote on your phone!</div>' + timerHTML() + '<div class="progress" id="progress">' + progressInner() + "</div></div>") + "</div>";
+    var order = d.order || [], gap = cardGap(), n = order.length;
+    var cards = order.map(function (pid, i) {
+      var p = findP(pid), jx = d.jinx.indexOf(pid) >= 0, votes = r.tally[pid] || 0, pts = r.pts[pid] || 0;
+      var win = r.win.indexOf(pid) >= 0 && r.kind === "vote";
+      var voters = [];
+      for (var v in d.votes) if (d.votes[v] === pid) { var vp = findP(v) || findA(v); if (vp) voters.push(vp); }
+      return '<div class="card rv' + (win ? " win" : "") + (jx ? " jx" : "") + '" style="animation-delay:' + (i * gap + 0.3).toFixed(2) + 's">' +
+        '<div class="ans">' + esc(d.ans[pid]) + "</div>" +
+        '<div class="author">' + (p ? U.faceSVG(p.face) + "<span>" + esc(p.name) + "</span>" : "") + "</div>" +
+        (jx ? '<div class="votes">JINX</div>' : r.kind === "vote" ? '<div class="votes"><b>' + votes + "</b> vote" + (votes === 1 ? "" : "s") + (r.total ? " &middot; " + Math.round(votes * 100 / r.total) + "%" : "") + "</div>" : "") +
+        '<div class="voters">' + voters.map(function (vp) { return vp.face ? U.faceSVG(vp.face, "mini") : '<span class="mininame">' + esc(vp.name) + "</span>"; }).join("") + "</div>" +
+        '<div class="pts">' + (pts ? "+" + pts : "0") + "</div></div>";
+    }).join("");
+    var banner = "", bd = (n * gap + 0.2).toFixed(2);
+    if (r.zinger) banner = '<div class="banner zing" style="animation-delay:' + bd + 's">ZINGER!</div>';
+    else if (r.kind === "jinx") banner = '<div class="banner jinx">JINX!</div>';
+    else if (r.kind === "forfeit") banner = '<div class="banner jinx">FORFEIT</div>';
+    else if (r.kind === "none") banner = '<div class="banner jinx">CRICKETS</div>';
+    else if (r.win.length > 1) banner = '<div class="banner tie" style="animation-delay:' + bd + 's">TIE!</div>';
+    else if (!r.win.length) banner = '<div class="banner tie" style="animation-delay:' + bd + 's">NO VOTES</div>';
+    return '<div class="final duel4 reveal">' + head + '<div class="grid n' + Math.max(1, n) + '">' + cards + "</div>" + banner + "</div>";
   }
 
   function scoresHTML() {

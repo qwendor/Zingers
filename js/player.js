@@ -35,7 +35,7 @@
       '<div class="hostcta">On the TV or laptop? <button class="link" id="hostBtn" type="button">Host a game on this screen</button></div>' +
       '<details class="how"><summary>How to play</summary><ol><li>Open this site on a TV or laptop and hit <b>Host a game</b>.</li>' +
       "<li>Everyone else goes to this site on their phone and types the 4-letter code.</li><li>You get prompts on your phone. Write the funniest answer you can.</li>" +
-      "<li>Answers go up on the big screen head to head and everyone votes. Sweep every vote for a <b>ZINGER</b>.</li><li>3 to 20 players, and anyone after that joins the audience and votes.</li></ol></details></div>";
+      "<li>Four answers go up on the big screen per prompt and everyone votes for the funniest. Sweep every vote for a <b>ZINGER</b>.</li><li>3 to 20 players, and anyone after that joins the audience and votes.</li></ol></details></div>";
     var c = $("code");
     c.addEventListener("input", function () { c.value = NET.cleanCode(c.value); });
     $("joinForm").addEventListener("submit", function (e) {
@@ -131,9 +131,9 @@
       if (!AUTO) setTimeout(function () { try { ta.focus(); } catch (e) {} }, 50);
       else autoT = setTimeout(function () { $("bail").click(); $("sendBtn").click(); }, 800 + Math.random() * 1500);
     } else if (v.v === "vote") {
-      s.innerHTML = '<div class="vote"><div class="row"><span class="count">' + (v.final ? "Pick your favorite" : "Which is funnier?") + '</span><span class="ptimer" id="ptimer"></span></div>' +
+      s.innerHTML = '<div class="vote"><div class="row"><span class="count">' + (v.final ? "Pick your favorite" : "Which is funniest?") + '</span><span class="ptimer" id="ptimer"></span></div>' +
         '<div class="pprompt small">' + esc(v.prompt) + '</div><div class="opts">' +
-        v.opts.map(function (o, i) { return '<button class="opt" data-id="' + esc(o.id) + '"><span class="n">' + (v.final ? i + 1 : String.fromCharCode(65 + i)) + "</span>" + esc(o.text) + "</button>"; }).join("") + "</div></div>";
+        v.opts.map(function (o, i) { return '<button class="opt" data-id="' + esc(o.id) + '"><span class="n">' + (o.tag || (v.final ? i + 1 : String.fromCharCode(65 + i))) + "</span>" + esc(o.text) + "</button>"; }).join("") + "</div></div>";
       Array.prototype.forEach.call(s.querySelectorAll(".opt"), function (b) {
         b.onclick = function () {
           send({ t: "vote", id: v.id, choice: b.getAttribute("data-id") });

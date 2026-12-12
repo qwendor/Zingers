@@ -261,3 +261,15 @@ body[data-phase="fvote"] .final .prompt, body[data-phase="freveal"] .final .prom
   .lobby { grid-template-columns: 1fr; gap: 1.5em; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01s !important; animation-delay: 0s !important; } }
+
+/* four answers per prompt */
+.duel4 .grid { max-width: 64em; margin-left: auto; margin-right: auto; }
+.duel4 .grid .card .ans { font-size: 1.9em; }
+.duel4 .grid.n5 .card .ans { font-size: 1.6em; }
+.duel4 .grid .card { min-height: 6em; }
+.duel4.reveal .grid .card { justify-content: flex-start; }
+.duel4 .card .voters { min-height: 1.6em; margin: .2em 0; }
+.duel4 .card .pts { font-size: 1.6em; }
+.card.jx { opacity: .6; }
+.card.jx .votes { color: var(--pink); font-family: var(--head); }
+.duel4 .banner { font-size: 4em; }
