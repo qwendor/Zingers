@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZINGERS! self test</title>
+<style>
+  body { margin: 0; background: #111; color: #eee; font: 14px system-ui, sans-serif; }
+  header { padding: 6px 10px; }
+  .wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 6px; height: calc(100vh - 40px); }
+  iframe { width: 100%; height: 100%; border: 2px solid #333; border-radius: 6px; background: #000; }
+  .phones { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+</style>
+</head>
+<body>
+<header>Self test: one host and three phones, each a separate client going through the live relay. Room <b id="room"></b></header>
+<div class="wrap"><iframe id="host" title="host"></iframe><div class="phones" id="phones"></div></div>
+<script>
+  (function () {
+    var qs = new URLSearchParams(location.search);
+    var A = "ABCDEFGHJKLMNPQRSTUVWXYZ", code = "";
+    for (var i = 0; i < 4; i++) code += A[(Math.random() * A.length) | 0];
+    document.getElementById("room").textContent = code;
+    var extra = qs.get("relay") ? "&relay=" + encodeURIComponent(qs.get("relay")) : "";
+    var n = Math.max(2, Math.min(6, +qs.get("players") || 3));
+    document.getElementById("host").src = "index.html?host=1&new=1&fast&room=" + code + extra;
+    var names = ["Ava", "Ben", "Cleo", "Dev", "Eli", "Faye"];
+    setTimeout(function () {
+      for (var k = 0; k < n; k++) {
+        var f = document.createElement("iframe");
+        f.title = "phone " + (k + 1);
+        f.src = "index.html?code=" + code + "&name=" + names[k] + "&auto=1&autoplay=1&slot=t" + k + (k === 0 ? "&autostart=1" : "") + extra;
+        document.getElementById("phones").appendChild(f);
+      }
+    }, 2500);
+  })();
+</script>
+</body>
+</html>
