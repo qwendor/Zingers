@@ -2,12 +2,12 @@
 
 A live party game. One screen (a TV or laptop) is the host, everyone else plays from their phone.
 
-**Play:** https://qwendor.github.io/zingers/
+**Play:** https://qwendor.github.io/Zingers/
 
 ## How to start a game
 
 1. On the TV or laptop, open the site and click **Host a game on this screen**.
-2. Everyone else opens **qwendor.github.io/zingers** on their phone (or scans the QR) and types the 4-letter room code.
+2. Everyone else opens **qwendor.github.io/Zingers** on their phone (or scans the QR) and types the 4-letter room code.
 3. The first person to join is the **VIP** and starts the game from their phone once 3 or more people are in.
 
 ## How it plays

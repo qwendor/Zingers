@@ -10,10 +10,11 @@
   .wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 6px; height: calc(100vh - 40px); }
   iframe { width: 100%; height: 100%; border: 2px solid #333; border-radius: 6px; background: #000; }
   .phones { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .phones.many { grid-template-columns: repeat(5, 1fr); grid-auto-rows: 1fr; }
 </style>
 </head>
 <body>
-<header>Self test: one host and three phones, each a separate client going through the live relay. Room <b id="room"></b></header>
+<header>Self test: one host and <span id="np">3</span> phones, each a separate client going through the live relay. Room <b id="room"></b></header>
 <div class="wrap"><iframe id="host" title="host"></iframe><div class="phones" id="phones"></div></div>
 <script>
   (function () {
@@ -22,17 +23,17 @@
     for (var i = 0; i < 4; i++) code += A[(Math.random() * A.length) | 0];
     document.getElementById("room").textContent = code;
     var extra = qs.get("relay") ? "&relay=" + encodeURIComponent(qs.get("relay")) : "";
-    var n = Math.max(2, Math.min(6, +qs.get("players") || 3));
+    var n = Math.max(2, Math.min(20, +qs.get("players") || 3));
+    document.getElementById("np").textContent = n;
     document.getElementById("host").src = "index.html?host=1&new=1&fast&room=" + code + extra;
-    var names = ["Ava", "Ben", "Cleo", "Dev", "Eli", "Faye"];
-    setTimeout(function () {
-      for (var k = 0; k < n; k++) {
+    var names = ["Ava", "Ben", "Cleo", "Dev", "Eli", "Faye", "Gus", "Hana", "Ike", "Jo", "Kai", "Lou", "Max", "Nia", "Oz", "Pip", "Quinn", "Rae", "Sol", "Tess"];
+    if (n > 6) document.getElementById("phones").classList.add("many");
+    for (var k = 0; k < n; k++) (function (k) { setTimeout(function () {
         var f = document.createElement("iframe");
         f.title = "phone " + (k + 1);
         f.src = "index.html?code=" + code + "&name=" + names[k] + "&auto=1&autoplay=1&slot=t" + k + (k === 0 ? "&autostart=1" : "") + extra;
         document.getElementById("phones").appendChild(f);
-      }
-    }, 2500);
+    }, 2500 + k * (n > 6 ? 400 : 800)); })(k);
   })();
 </script>
 </body>

@@ -463,6 +463,7 @@
   function patch() {
     var el;
     if ((el = $("roster"))) { el.innerHTML = rosterInner(); el.classList.toggle("dense", G.players.length >= 10); }
+    if ((el = $("crewn"))) el.textContent = G.players.length + "/" + MAXP;
     if ((el = $("lobbymsg"))) el.innerHTML = lobbyMsg();
     if ((el = $("progress"))) el.innerHTML = progressInner();
     if ((el = $("audcount"))) el.textContent = audText();
@@ -489,7 +490,7 @@
       '<div class="joinbox"><div class="howto">On your phone, go to</div><div class="url">' + esc(joinUrl()) + '</div>' +
       '<div class="howto">and enter the room code</div><div class="code">' + esc(G.code).split("").map(function (c) { return "<span>" + c + "</span>"; }).join("") + "</div>" +
       '<div class="qrwrap"><div id="qr"></div><div class="small">or scan to jump right in</div></div></div>' +
-      '<div class="crew"><h2>The crew <small>' + G.players.length + "/" + MAXP + '</small></h2><div class="roster' + (G.players.length >= 10 ? " dense" : "") + '" id="roster">' + rosterInner() + "</div>" +
+      '<div class="crew"><h2>The crew <small id="crewn">' + G.players.length + "/" + MAXP + '</small></h2><div class="roster' + (G.players.length >= 10 ? " dense" : "") + '" id="roster">' + rosterInner() + "</div>" +
       '<div class="lobbymsg" id="lobbymsg">' + lobbyMsg() + '</div><div class="aud" id="audcount">' + audText() + "</div></div></div>";
   }
   function afterFull() {
