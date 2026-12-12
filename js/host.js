@@ -73,12 +73,12 @@
     else { G.audience.push({ pid: pid, name: uniqueName(cleanName(msg.name)), connected: true }); U.SFX.pop(); }
     return pid;
   }
-  function onJoined(pid) { save(); render(); if (G.phase === "lobby") pushAll(); else sendView(pid); }
+  function onJoined(pid) { save(); render(); if (G.phase === "lobby" || G.phase === "end") pushAll(); else sendView(pid); }
   function onLeave(pid) {
     var p = findP(pid) || findA(pid);
     if (!p || p.bot) return;
     p.connected = false; p.leftAt = now();
-    save(); render(); if (G.phase === "lobby") pushAll(); checkProgress();
+    save(); render(); if (G.phase === "lobby" || G.phase === "end") pushAll(); checkProgress();
   }
 
   /* ---------------- messages from phones ---------------- */

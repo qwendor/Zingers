@@ -216,7 +216,7 @@ h1 { font-family: var(--head); font-weight: 400; margin: 0; line-height: 1.05; t
 
 /* end */
 .end .champs { display: flex; justify-content: center; gap: 3em; margin: .6em 0; }
-.champ { position: relative; animation: slam .7s .2s cubic-bezier(.3,1.6,.5,1) both; }
+.champ { position: relative; margin-top: 1.4em; animation: slam .7s .2s cubic-bezier(.3,1.6,.5,1) both; }
 .champ .face { width: 11em; height: 11.6em; }
 .champ .nm { font-family: var(--head); font-size: 3em; color: var(--zap); text-shadow: 4px 4px 0 var(--ink); }
 .champ .sc { font-size: 1.5em; }
