@@ -111,7 +111,7 @@ h1 { font-family: var(--head); font-weight: 400; margin: 0; line-height: 1.05; t
 .lobby { display: grid; grid-template-columns: 1fr 1.25fr; gap: 3em; align-items: center; }
 .joinbox { text-align: center; }
 .howto { font-size: 1.2em; opacity: .9; }
-.url { font-family: var(--head); font-size: 2.1em; color: var(--cyan); margin: .15em 0 .4em; text-shadow: 3px 3px 0 var(--ink); word-break: break-all; }
+.url { font-family: var(--head); font-size: clamp(1.1em, 2.2vw, 2.1em); white-space: nowrap; color: var(--cyan); margin: .15em 0 .4em; text-shadow: 3px 3px 0 var(--ink); }
 .code { display: flex; justify-content: center; gap: .25em; margin: .3em 0 .6em; }
 .code span { font-family: var(--head); font-size: 4.6em; background: var(--paper); color: var(--ink); width: 1.15em; line-height: 1.25; border: 5px solid var(--ink); border-radius: .2em; box-shadow: 0 .12em 0 var(--ink); animation: drop .5s cubic-bezier(.3,1.6,.5,1) both; }
 .code span:nth-child(2) { animation-delay: .08s; transform: rotate(3deg); } .code span:nth-child(3) { animation-delay: .16s; transform: rotate(-2deg); } .code span:nth-child(4) { animation-delay: .24s; transform: rotate(2deg); }
@@ -273,3 +273,12 @@ body[data-phase="fvote"] .final .prompt, body[data-phase="freveal"] .final .prom
 .card.jx { opacity: .6; }
 .card.jx .votes { color: var(--pink); font-family: var(--head); }
 .duel4 .banner { font-size: 4em; }
+.duel4 .prompt { font-size: 1.9em; margin: .2em auto .5em; }
+.duel4.reveal .grid { grid-template-columns: repeat(var(--cols, 4), 1fr); max-width: none; }
+.duel4.reveal .grid.n2 { --cols: 2; } .duel4.reveal .grid.n3 { --cols: 3; } .duel4.reveal .grid.n5 { --cols: 5; }
+.duel4.reveal .grid .card { min-height: 0; padding: .7em .6em; }
+.duel4.reveal .grid .card .ans { font-size: 1.45em; }
+.duel4.reveal .card .author { font-size: 1em; }
+.duel4.reveal .card .author .face { width: 2em; height: 2.1em; }
+.duel4.reveal .card .voters .face.mini { width: 1.5em; height: 1.6em; }
+.duel4.reveal .card .pts { font-size: 1.5em; }
