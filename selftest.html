@@ -31,7 +31,7 @@
     for (var k = 0; k < n; k++) (function (k) { setTimeout(function () {
         var f = document.createElement("iframe");
         f.title = "phone " + (k + 1);
-        f.src = "index.html?code=" + code + "&name=" + names[k] + "&auto=1&autoplay=1&slot=t" + k + (k === 0 ? "&autostart=1" : "") + extra;
+        f.src = "index.html?code=" + code + "&name=" + names[k] + "&auto=1" + (+qs.get("manual") === k + 1 ? "" : "&autoplay=1") + "&slot=t" + k + (k === 0 ? "&autostart=1" : "") + extra;
         document.getElementById("phones").appendChild(f);
     }, 2500 + k * (n > 6 ? 400 : 800)); })(k);
   })();
