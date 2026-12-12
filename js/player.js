@@ -121,7 +121,8 @@
       var ta = $("ans");
       ta.addEventListener("input", function () { $("cc").textContent = ta.value.length + "/" + v.max; });
       ta.addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("sendBtn").click(); } });
-      $("bail").onclick = function () { ta.value = SAVES[(Math.random() * SAVES.length) | 0]; ta.dispatchEvent(new Event("input")); ta.focus(); };
+      var bails = 0;
+      $("bail").onclick = function () { ta.value = SAVES[(v.seed != null ? v.seed + (v.items.length - 1) * 29 + 17 * bails++ : (Math.random() * SAVES.length) | 0) % SAVES.length]; ta.dispatchEvent(new Event("input")); ta.focus(); };
       $("sendBtn").onclick = function () {
         var t = ta.value.trim(); if (!t) { ta.focus(); ta.classList.add("shake"); setTimeout(function () { ta.classList.remove("shake"); }, 400); return; }
         send({ t: "answer", id: it.id, text: t });

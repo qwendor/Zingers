@@ -370,7 +370,7 @@
         if (!p) { v = wait("Players are writing", "Get your thumbs ready. You'll be voting in a sec."); break; }
         var items = remainingFor(pid);
         v = items.length
-          ? { v: "write", items: items.map(function (d) { return { id: d.id, prompt: d.prompt }; }), left: left, max: G.phase === "fwrite" ? 80 : 60, final: G.phase === "fwrite" }
+          ? { v: "write", items: items.map(function (d) { return { id: d.id, prompt: d.prompt }; }), left: left, max: G.phase === "fwrite" ? 80 : 60, final: G.phase === "fwrite", seed: G.players.indexOf(p) * 3 + (G.round || 0) * 11 }
           : wait("Locked in", "Nice. Now wait for everyone else to finish.", { mood: "good" });
         break;
       case "vote":
